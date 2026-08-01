@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+.next/
+
+# Environment
+.env
+.env.local
+.env.production
+
+# Build
+dist/
+build/
+
+# Uploads
+backend/uploads/
+
+# OS
+.DS_Store
+Thumbs.db

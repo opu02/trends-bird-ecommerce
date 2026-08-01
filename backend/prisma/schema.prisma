@@ -1,0 +1,292 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── AUTH / USER ────────────────────────────────────────────
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  password     String
+  phone        String?
+  gender       String?
+  avatar       String?
+  active       Boolean  @default(true)
+  roleId       Int
+  role         Role     @relation(fields: [roleId], references: [id])
+  refreshToken String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  uploadedMedia Media[]
+
+  @@map("users")
+}
+
+// ─── PERMISSION ─────────────────────────────────────────────
+
+model PermissionGroup {
+  id          Int          @id @default(autoincrement())
+  name        String       @unique
+  description String?
+  permissions Permission[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@map("permission_groups")
+}
+
+model Permission {
+  id          Int             @id @default(autoincrement())
+  name        String          @unique
+  description String?
+  groupId     Int
+  group       PermissionGroup @relation(fields: [groupId], references: [id])
+  roles       RolePermission[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@map("permissions")
+}
+
+// ─── ROLE ───────────────────────────────────────────────────
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  name        String           @unique
+  description String?
+  status      Boolean          @default(true)
+  permissions RolePermission[]
+  users       User[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@map("roles")
+}
+
+model RolePermission {
+  roleId       Int
+  permissionId Int
+  role         Role       @relation(fields: [roleId], references: [id])
+  permission   Permission @relation(fields: [permissionId], references: [id])
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+// ─── MEDIA ──────────────────────────────────────────────────
+
+model Media {
+  id           Int      @id @default(autoincrement())
+  fileName     String
+  storedPath   String
+  publicUrl    String
+  mimeType     String
+  type         String
+  size         Int
+  width        Int?
+  height       Int?
+  thumbnail    String?
+  altText      String?
+  title        String?
+  uploadedById Int
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  productMedia        ProductMedia[]
+  categoryImage       Category[]
+  brandLogo           Brand[]
+  attributeValueMedia AttributeValue[]
+
+  @@map("media")
+}
+
+// ─── CATEGORY ───────────────────────────────────────────────
+
+model Category {
+  id          Int        @id @default(autoincrement())
+  name        String
+  slug        String     @unique
+  description String?
+  imageId     Int?
+  image       Media?     @relation(fields: [imageId], references: [id])
+  parentId    Int?
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryTree")
+  active      Boolean    @default(true)
+  sortOrder   Int        @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  products ProductCategory[]
+
+  @@map("categories")
+}
+
+// ─── BRAND ──────────────────────────────────────────────────
+
+model Brand {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  slug        String    @unique
+  logoId      Int?
+  logo        Media?    @relation(fields: [logoId], references: [id])
+  status      Boolean   @default(true)
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  products Product[]
+
+  @@map("brands")
+}
+
+// ─── ATTRIBUTE ──────────────────────────────────────────────
+
+model Attribute {
+  id        Int              @id @default(autoincrement())
+  name      String           @unique
+  slug      String           @unique
+  type      AttributeType
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  values          AttributeValue[]
+  productAttributes ProductAttribute[]
+
+  @@map("attributes")
+}
+
+enum AttributeType {
+  DROPDOWN
+  RADIO
+  CHECKBOX
+  COLOUR_SWATCH
+  IMAGE_SWATCH
+}
+
+model AttributeValue {
+  id           Int        @id @default(autoincrement())
+  value        String
+  slug         String
+  referenceValue String?
+  mediaId      Int?
+  media        Media?     @relation(fields: [mediaId], references: [id])
+  attributeId  Int
+  attribute    Attribute  @relation(fields: [attributeId], references: [id])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  variantValues       VariantAttributeValue[]
+  productMediaValues  ProductMedia[]
+
+  @@unique([slug, attributeId])
+  @@map("attribute_values")
+}
+
+// ─── PRODUCT ────────────────────────────────────────────────
+
+model Product {
+  id               Int       @id @default(autoincrement())
+  name             String
+  slug             String    @unique
+  sku              String?   @unique
+  shortDescription String?
+  longDescription  String?
+  hasVariants      Boolean   @default(false)
+  price            Decimal?  @db.Decimal(10, 2)
+  salePrice        Decimal?  @db.Decimal(10, 2)
+  stock            Int?
+  stockStatus      String?
+  weight           Decimal?  @db.Decimal(10, 2)
+  active           Boolean   @default(true)
+  featured         Boolean   @default(false)
+  sortOrder        Int       @default(0)
+  brandId          Int?
+  brand            Brand?    @relation(fields: [brandId], references: [id])
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  categories  ProductCategory[]
+  media       ProductMedia[]
+  variants    ProductVariant[]
+  attributes  ProductAttribute[]
+
+  @@map("products")
+}
+
+model ProductCategory {
+  productId  Int
+  categoryId Int
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  @@id([productId, categoryId])
+  @@map("product_categories")
+}
+
+model ProductAttribute {
+  productId   Int
+  attributeId Int
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attribute   Attribute @relation(fields: [attributeId], references: [id])
+
+  @@id([productId, attributeId])
+  @@map("product_attributes")
+}
+
+model ProductVariant {
+  id               Int      @id @default(autoincrement())
+  productId        Int
+  product          Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku              String   @unique
+  price            Decimal  @db.Decimal(10, 2)
+  salePrice        Decimal? @db.Decimal(10, 2)
+  stock            Int      @default(0)
+  stockStatus      String?
+  lowStockThreshold Int?
+  weight           Decimal? @db.Decimal(10, 2)
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  attributeValues VariantAttributeValue[]
+  media           ProductMedia[]
+
+  @@map("product_variants")
+}
+
+model VariantAttributeValue {
+  variantId        Int
+  attributeValueId Int
+  variant          ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  attributeValue   AttributeValue @relation(fields: [attributeValueId], references: [id])
+
+  @@id([variantId, attributeValueId])
+  @@map("variant_attribute_values")
+}
+
+model ProductMedia {
+  id               Int             @id @default(autoincrement())
+  mediaId          Int
+  media            Media           @relation(fields: [mediaId], references: [id])
+  productId        Int?
+  product          Product?        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId        Int?
+  variant          ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  attributeValueId Int?
+  attributeValue   AttributeValue? @relation(fields: [attributeValueId], references: [id])
+  isThumbnail      Boolean         @default(false)
+  isGallery        Boolean         @default(false)
+  sortOrder        Int             @default(0)
+  createdAt        DateTime        @default(now())
+
+  @@map("product_media")
+}
